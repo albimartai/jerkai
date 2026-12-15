@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getRewrittenUrl, isRewrite } from "next/experimental/testing/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { authorized, signIn } from "@/lib/auth-callbacks";
 // `session` is imported dynamically inside the AC-MU7 block below (not here at module top)
@@ -185,4 +187,67 @@ describe("session callback — AC-MU7: session.user.id resolves from the JWT sub
 
     expect(result.user.id).toBe("7");
   });
+});
+
+/**
+ * AUTO-GENERATED TEST STUB — JerkAI Contract
+ * PRD Target: JerkAI — Build PRD: Serve the Demo at the Root
+ *
+ * DO NOT EDIT test names, AC IDs, or stub assertions during implementation.
+ * Implementation code must be written to satisfy these stubs.
+ * Editing stubs to fit implementation triggers a blocking finding in jerkai-falsify-diff.
+ */
+describe("authorized callback — signed-out root serves the demo (AC-PD8, AC-PD9, AC-PD11, NFR-178)", () => {
+  // `authorized` gains a `request` argument (PRD §1, lib/auth-callbacks.ts).
+  // Called through the module namespace with a loose type so this block
+  // type-checks both before and after that signature change ships.
+  const authorizedWithRequest = authCallbacksModule.authorized as unknown as (params: {
+    auth: object | null;
+    request: NextRequest;
+  }) => unknown;
+
+  const requestFor = (url: string) =>
+    new NextRequest(url, { headers: { host: new URL(url).host } });
+
+  const session = { user: { email: "albert.martinez.90@gmail.com" } };
+
+  it("AC-PD8: a session-less request for jerkai.app/ is rewritten to exactly /demo/body (bare case)", () => {
+    const result = authorizedWithRequest({ auth: null, request: requestFor("https://jerkai.app/") });
+    expect(result).toBeInstanceOf(Response);
+    const response = result as NextResponse;
+    expect(isRewrite(response)).toBe(true);
+    expect(new URL(getRewrittenUrl(response) as string).pathname).toBe("/demo/body");
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("AC-PD8/NFR-178: the rewrite target keeps the request's own origin (http://localhost:3000/ → http://localhost:3000/demo/body)", () => {
+    const result = authorizedWithRequest({ auth: null, request: requestFor("http://localhost:3000/") });
+    expect(result).toBeInstanceOf(Response);
+    const response = result as NextResponse;
+    expect(isRewrite(response)).toBe(true);
+    expect(getRewrittenUrl(response)).toBe("http://localhost:3000/demo/body");
+  });
+
+  it("AC-PD9: a request for / carrying a session is authorized as true (no rewrite)", () => {
+    expect(authorizedWithRequest({ auth: session, request: requestFor("https://jerkai.app/") })).toBe(true);
+  });
+
+  it("AC-PD9: a session request for / after a session-less one is still authorized as true", () => {
+    authorizedWithRequest({ auth: null, request: requestFor("https://jerkai.app/") });
+    expect(authorizedWithRequest({ auth: session, request: requestFor("https://jerkai.app/") })).toBe(true);
+  });
+
+  it.each(["/body", "/engine", "/fuel", "/daily", "/connect"])(
+    "AC-PD11: a session-less request for %s returns false, so the default /signin redirect still fires",
+    (pathname) => {
+      expect(authorizedWithRequest({ auth: null, request: requestFor(`https://jerkai.app${pathname}`) })).toBe(false);
+    },
+  );
+
+  it.each(["/some/future/route", "/demo-anything", "/body"])(
+    "AC-PD8/NFR-178: only / is rewritten — a session-less request for %s returns false",
+    (pathname) => {
+      expect(authorizedWithRequest({ auth: null, request: requestFor(`https://jerkai.app${pathname}`) })).toBe(false);
+    },
+  );
 });
