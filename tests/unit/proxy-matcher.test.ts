@@ -86,7 +86,7 @@ describe("proxy matcher", () => {
     // exactly as before, not handed a raw 404 before auth is even checked.
     "/log-meal",
     "/settings/targets",
-  ])("keeps %s behind the session gate", (pathname) => {
+  ])("keeps %s matched by the proxy (the authorized callback decides: only / is rewritten to the demo, the rest redirect to /signin)", (pathname) => {
     expect(gated(pathname)).toBe(true);
   });
 

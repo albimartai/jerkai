@@ -79,6 +79,17 @@ export function NavHeader({
             >
               About
             </Link>
+            {/* Sign in (docs/prd/serve-demo-at-root.md, AC-PD12/13, NFR-184):
+                one absolute literal for both hosts — demo pages cannot read
+                the request host, and a relative /signin would render the real
+                form on demo.jerkai.app (§0.6). Plain <a>, no callbackUrl, no
+                env read; no aria-current. */}
+            <a
+              href="https://jerkai.app/signin"
+              className="ml-2 rounded-md px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              Sign in
+            </a>
           </>
         ) : (
           LIVE_NAV_ITEMS.map((item) => {
