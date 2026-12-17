@@ -47,7 +47,7 @@ means a colocated `lib/**/*.test.ts`; tests living under `tests/` are named inst
 | `whoop-crypto.ts` | `encryptToken`/`decryptToken`, AES-256-GCM, `v1.<iv>.<tag>.<ct>` | no | — | `tests/unit/whoop-crypto.test.ts` |
 | `whoop-oauth.ts` | OAuth flow + token persistence; `getFreshAccessToken` refreshes within 60s of expiry; `saveTokens` returns `{ existingRowFound }` via atomic `RETURNING (xmax = 0) as inserted`; `isFirstConnect`, `triggerBackfill` (90-day `after()`-scheduled first-connect backfill, `BACKFILL_WINDOW_DAYS`), private `backfillTargetOrigin` added by Whoop Historical Backfill on First Connect (`docs/prd/whoop-historical-backfill-on-first-connect.md`, this slice) | no | `db`, `whoop-crypto`, `next/server` (`after`) | `tests/unit/whoop-oauth.test.ts` |
 | `whoop-map.ts` | Whoop records → readings/workout rows: `mapWhoopData`, `mapWhoopWorkouts`, `localDay` | yes | `whoop-api` (types) | yes |
-| `auth-callbacks.ts` | `authorized` (drives `proxy.ts`), `signIn` (multi-email allowlist via `ALLOWLISTED_EMAILS`, fails closed) | no | — | yes |
+| `auth-callbacks.ts` | `authorized` (drives `proxy.ts`; a session-less `/` returns a `NextResponse.rewrite` to `/demo/body`, every other session-less path `false`), `signIn` (multi-email allowlist via `ALLOWLISTED_EMAILS`, fails closed) | no | — | yes |
 | `targets.ts` | `saveTarget`, `fetchTargets`; re-exports `resolveTargetForDate` | no | `db`, `target-resolution` | yes |
 | `target-resolution.ts` | `resolveTargetForDate` — the one answer to "which target governed day X" | yes | — | via `targets.test.ts` |
 | `target-validation.ts` | `validateTargetInput` — Server Action boundary, rejects rather than coerces | yes | — | yes |
@@ -130,7 +130,7 @@ row's unit per metric. With no rows it returns an empty axis and `latestDay: nul
 whatever `resolvedScaleSource` the resolution step found — the two are computed independently
 and either can be null/empty regardless of the other).
 
-**Render.** `/` and `/body` → `fetchDashboardData(90, userId)` → `buildWeeklyView` → `WeeklyLedger`.
+**Render.** `/` renders real data only for a session holder; a session-less `/` is rewritten to `/demo/body` inside `authorized` (NFR-178, `docs/prd/serve-demo-at-root.md`), and `app/page.tsx`'s own `auth()`-then-`redirect("/signin")` stays as the fallback. `/` and `/body` → `fetchDashboardData(90, userId)` → `buildWeeklyView` → `WeeklyLedger`.
 `/daily` → `fetchDashboardData(90, userId)` plus the sibling `fetchTargets()` +
 `fetchCalorieSeries(axis, targets)` → `Dashboard`. The 30/90 toggle and the hover crosshair
 re-render client-side from data already held — no second fetch. All five gated pages (`/`,
@@ -149,7 +149,7 @@ merged into `/fuel` — hard-removed, no stub, `docs/prd/fuel.md`, this slice.)
 recomputed at render time from the rows.
 
 **Demo.** `/demo/*` reads `lib/demo/synthetic-data.ts` and calls the same pure
-`buildWeeklyView` / `buildCalorieSeries`, never `fetchDashboardData` or `lib/db.ts`.
+`buildWeeklyView` / `buildCalorieSeries`, never `fetchDashboardData` or `lib/db.ts`. Every demo page's nav carries a Sign in link to the literal `https://jerkai.app/signin` (NFR-184) — absolute because a relative `/signin` is matcher-excluded and would render the real form on `demo.jerkai.app`.
 
 ## 5. Conventions in force
 
@@ -233,7 +233,7 @@ is dormant — a new cumulative metric re-arms it.
 `api/whoop/sync$`, `demo(?:$|/)` — loosening any of these to a prefix opens sibling paths.
 The `demo.jerkai.app` host rewrite happens **inside** `proxy()`'s body, before `auth()`; a
 `next.config.ts` rewrite cannot substitute for it, because Proxy always runs before
-`next.config.js` rewrites. `tests/unit/proxy-matcher.test.ts` covers the matcher.
+`next.config.js` rewrites. The session-less-root decision lives in `authorized` (`lib/auth-callbacks.ts`), not in `proxy.ts`: the wrapper form `auth((req) => …)` replaces Auth.js's default `/signin` redirect for every gated path, so `authorized` must return `false` for everything but `/`. `proxy.ts`'s `config.matcher` is unchanged and still matches `/`. `tests/unit/proxy-matcher.test.ts` covers the matcher.
 
 **A `"use server"` file may only export async functions.** Adding a constant or type to
 `app/fuel/actions.ts` fails at runtime, not at build; that is why
@@ -278,7 +278,7 @@ not in either checkout, so its ids are read from source, tests and commit subjec
 | `AC-N` | jerkai | 14 | v1.1 dashboard |
 | `AC-W` | jerkai | 36 | Weekly Ledger (`docs/prd/archive/weekly-ledger.md`; AC-W13–AC-W15 added by Weekly Ledger Week Column Wrap, `docs/prd/weekly-ledger-week-column-wrap.md`); AC-W16–AC-W23 added by Rename Weekly Page to Results (`docs/prd/rename-weekly-page-to-results.md`); AC-W24–AC-W31 added by Rename Results Page to Body (`docs/prd/rename-results-page-to-body.md`); AC-W32–AC-W36 added by Drop Strain and Recovery Columns from the Weekly Ledger (`docs/prd/drop-strain-and-recovery-columns.md`, this slice) |
 | `AC-M` | jerkai | 49 | Log Meal and its fast-follows; AC-M36–AC-M49 added by Fuel (Targets + Log Meal Merge) (`docs/prd/fuel.md`, this slice) |
-| `AC-PD` | jerkai | 7 | Public Demo |
+| `AC-PD` | jerkai | 14 | Public Demo; AC-PD8–AC-PD14 added by Serve the Demo at the Root (`docs/prd/serve-demo-at-root.md`, this slice) |
 | `AC-AB` | jerkai | 9 | Demo About |
 | `AC-AU` | jerkai | 7 | Extend Sign-In Allowlist (`docs/prd/extend-signin-allowlist.md`) |
 | `AC-MU` | jerkai | 12 | Multi-User Data Model Retrofit (`docs/prd/multi-user-data-model-retrofit.md`) |
@@ -295,8 +295,8 @@ not in either checkout, so its ids are read from source, tests and commit subjec
 | `AC-E` | jerkai | 14 | Engine Page (`docs/prd/engine-page.md`, this slice) |
 
 **NFR** is one ascending series **per repo**, not per-slice and not global across repos
-(DL-2026-07-31-a). In **jerkai** it is numeric, high-water mark **NFR-177** as of this slice
-(NFR-170–177, Engine Page, `docs/prd/engine-page.md`; before it, high-water mark was NFR-169
+(DL-2026-07-31-a). In **jerkai** it is numeric, high-water mark **NFR-184** as of this slice
+(NFR-178–184, Serve the Demo at the Root, `docs/prd/serve-demo-at-root.md`; before it, high-water mark was NFR-177 (NFR-170–177, Engine Page, `docs/prd/engine-page.md`; before it, high-water mark was NFR-169
 (NFR-165–169, Fuel (Targets + Log Meal Merge), `docs/prd/fuel.md`); before it, high-water mark
 was NFR-164, NFR-160–164, Drop Strain and Recovery Columns from the Weekly Ledger,
 `docs/prd/drop-strain-and-recovery-columns.md`; before it, high-water mark was NFR-159,

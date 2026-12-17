@@ -35,6 +35,15 @@ import { auth } from "@/auth";
 //     — exact-match discipline, so /demo and /demo/* open, but a
 //     hypothetical /demo-anything or /demography stays gated.
 //   - Next.js static assets and the favicon
+// Signed-out root (docs/prd/serve-demo-at-root.md, AC-PD8, NFR-178): a
+// session-less request for exactly "/" on jerkai.app is NOT redirected to
+// /signin. The decision is made in the `authorized` callback
+// (lib/auth-callbacks.ts), which returns a rewrite to /demo/body (address bar
+// unchanged); every other session-less path still returns false and gets the
+// default /signin redirect. The matcher below is unchanged — "/" stays
+// matched so this decision is made here, not left to the page. Do not move it
+// into an `auth((req) => ...)` wrapper: that replaces the default redirect
+// for every gated path.
 // Pages also re-check the session themselves (defense in depth) — see
 // app/page.tsx and app/connect/page.tsx. (app/status/page.tsx and
 // app/data/page.tsx are now both just redirect("/connect") stubs, Rename
