@@ -296,7 +296,7 @@ not in either checkout, so its ids are read from source, tests and commit subjec
 
 **NFR** is one ascending series **per repo**, not per-slice and not global across repos
 (DL-2026-07-31-a). In **jerkai** it is numeric, high-water mark **NFR-184** as of this slice
-(NFR-178–184, Serve the Demo at the Root, `docs/prd/serve-demo-at-root.md`; before it, high-water mark was NFR-177 (NFR-170–177, Engine Page, `docs/prd/engine-page.md`; before it, high-water mark was NFR-169
+(NFR-178–184, Serve the Demo at the Root, `docs/prd/serve-demo-at-root.md`); before it, high-water mark was NFR-177 (NFR-170–177, Engine Page, `docs/prd/engine-page.md`; before it, high-water mark was NFR-169
 (NFR-165–169, Fuel (Targets + Log Meal Merge), `docs/prd/fuel.md`); before it, high-water mark
 was NFR-164, NFR-160–164, Drop Strain and Recovery Columns from the Weekly Ledger,
 `docs/prd/drop-strain-and-recovery-columns.md`; before it, high-water mark was NFR-159,
