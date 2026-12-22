@@ -3,13 +3,35 @@
 // full NextAuth setup (adapter, provider, Neon pool). auth.ts wires these
 // into its config unchanged — keep the logic here, not there.
 
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
 /**
- * Drives proxy.ts: any request without a valid session JWT is redirected to
- * pages.signIn with a callbackUrl. Required — without this callback, Auth.js
- * middleware authorizes every request.
+ * Drives proxy.ts. A request with a verified session JWT is authorized. A
+ * session-less request for exactly `/` is answered by the public demo
+ * subtree: a rewrite to /demo/body (address bar unchanged), built from
+ * request.nextUrl, never a literal host (AC-PD8, NFR-178). In production
+ * next-auth has already swapped that origin for AUTH_URL's, so AUTH_URL must
+ * name the origin serving the request, or the rewrite is proxied elsewhere.
+ * Every other session-less request returns false, so Auth.js's default
+ * redirect to pages.signIn with a callbackUrl still fires (AC-PD11). The
+ * decision lives here, not in a proxy.ts wrapper, because the wrapper form
+ * would replace that default redirect for every gated path.
  */
-export function authorized({ auth }: { auth: object | null }): boolean {
-  return !!auth;
+export function authorized({
+  auth,
+  request,
+}: {
+  auth: object | null;
+  request?: NextRequest;
+}): boolean | Response {
+  if (auth) return true;
+  if (request?.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/demo/body";
+    return NextResponse.rewrite(url);
+  }
+  return false;
 }
 
 /**

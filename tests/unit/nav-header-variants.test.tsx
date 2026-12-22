@@ -166,3 +166,58 @@ describe("nav header active highlight — Connect, Fuel, Engine (AC-DS18, AC-M49
     }
   });
 });
+
+/**
+ * AUTO-GENERATED TEST STUB — JerkAI Contract
+ * PRD Target: JerkAI — Build PRD: Serve the Demo at the Root
+ *
+ * DO NOT EDIT test names, AC IDs, or stub assertions during implementation.
+ * Implementation code must be written to satisfy these stubs.
+ * Editing stubs to fit implementation triggers a blocking finding in jerkai-falsify-diff.
+ */
+describe("nav header sign-in entry (AC-PD12, AC-PD13, NFR-184)", () => {
+  const SIGN_IN_HREF = "https://jerkai.app/signin";
+
+  // The anchor whose visible text is exactly "Sign in", or null.
+  const signInAnchor = (markup: string) =>
+    [...markup.matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].find((m) => m[1].trim() === "Sign in")?.[0] ?? null;
+
+  it("AC-PD12: the demo variant renders a Sign in link (bare case, no active item)", () => {
+    const markup = renderToStaticMarkup(<NavHeader variant="demo" />);
+    expect(signInAnchor(markup)).not.toBeNull();
+  });
+
+  it.each(["body", "daily"] as const)(
+    "AC-PD12: the demo variant with active=%s renders the Sign in link, and it carries no aria-current",
+    (active) => {
+      const anchor = signInAnchor(renderToStaticMarkup(<NavHeader variant="demo" active={active} />));
+      expect(anchor).not.toBeNull();
+      expect(anchor).not.toContain("aria-current");
+    },
+  );
+
+  it("AC-PD12: adding the Sign in link keeps the demo variant free of aria-current without active, and of Engine", () => {
+    const markup = renderToStaticMarkup(<NavHeader variant="demo" />);
+    expect(markup).not.toContain('aria-current="page"');
+    expect(markup).not.toContain("Engine");
+  });
+
+  it("AC-PD12: the live variant renders no Sign in link and no /signin href", () => {
+    for (const markup of [
+      renderToStaticMarkup(<NavHeader />),
+      renderToStaticMarkup(<NavHeader active="body" />),
+    ]) {
+      expect(markup).not.toContain("Sign in");
+      expect(markup).not.toContain("/signin");
+    }
+  });
+
+  it("AC-PD13/NFR-184: the demo variant's Sign in href is exactly https://jerkai.app/signin, never a relative /signin", () => {
+    const markup = renderToStaticMarkup(<NavHeader variant="demo" />);
+    const anchor = signInAnchor(markup);
+    expect(anchor).not.toBeNull();
+    expect(anchor).toContain(`href="${SIGN_IN_HREF}"`);
+    expect(markup).not.toContain('href="/signin"');
+    expect(markup).not.toContain("callbackUrl");
+  });
+});

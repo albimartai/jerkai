@@ -81,7 +81,10 @@ describe("demo about page (AC-AB3, AC-AB5, AC-AB6, AC-AB7)", () => {
 
   it("NFR-58: external links carry rel=noopener noreferrer", () => {
     const html = markup();
-    const externalLinks = html.match(/<a [^>]*href="https:\/\/[^"]*"[^>]*>/g) ?? [];
+    // The same-site Sign in link (AC-PD12, NFR-184) is not an external link.
+    const externalLinks = (html.match(/<a [^>]*href="https:\/\/[^"]*"[^>]*>/g) ?? []).filter(
+      (link) => !link.includes('href="https://jerkai.app/signin"'),
+    );
     expect(externalLinks).toHaveLength(2);
     for (const link of externalLinks) {
       expect(link).toContain('rel="noopener noreferrer"');
